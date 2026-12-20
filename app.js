@@ -529,8 +529,12 @@ function render() {
 }
 
 function shell() {
-  document.title = 'Tracker';
-  document.getElementById('icon').href = 'favicon.svg';
+  // Name and logo come from the database after sign-in; the public code stays generic.
+  // The logo is drawn as an image, so even a hostile SVG can't run anything.
+  const name = S.ws?.name || 'Tracker';
+  const logo = S.ws?.logo_svg ? `data:image/svg+xml,${encodeURIComponent(S.ws.logo_svg)}` : 'mark.svg';
+  document.title = S.ws?.name ? `${name} tracker` : name;
+  document.getElementById('icon').href = S.ws?.logo_svg ? logo : 'favicon.svg';
   S.nav = Object.fromEntries(TABS.map(([k, l]) => {
     const badge = h('span', { class: `badge${k === 'security' ? ' badge--alert' : ''}`, hidden: true });
     return [k, { a: h('a', { href: `#${k}` }, icon(k), h('span', null, l), badge), badge }];
@@ -538,7 +542,7 @@ function shell() {
   S.syncEl = h('span', null);
   $app.replaceChildren(
     h('header', { class: 'top' },
-      h('a', { class: 'logo', href: '#week' }, h('img', { src: 'mark.svg', alt: '' }), h('span', null, 'Tracker')),
+      h('a', { class: 'logo', href: '#week' }, h('img', { src: logo, alt: '' }), h('span', null, name)), S.ws?.name && chip('Tracker', 'deep', true),
       h('div', { class: 'top-right' },
         h('button', { type: 'button', class: 'sync', title: 'Refresh now', onclick: () => refresh(true) }, h('i'), S.syncEl),
         h('span', { class: 'me' }, avatar(S.me.user_id), h('span', { class: 'me-name' }, S.me.name)),
@@ -628,7 +632,8 @@ async function enter() {
   if (reg?.status === 'pending') { await S.store.signOut(); return waitingView(); } // its session is already ended server-side
   if (reg?.status !== 'approved') { await S.store.signOut(); return loginView('Sign-in failed.'); } // blocked or not a member: say no more
   S.device = reg.device;
-  const [members, , user] = await Promise.all([S.store.members(), load(), S.store.restore()]);
+  const [members, , user, ws] = await Promise.all([S.store.members(), load(), S.store.restore(), S.store.workspace()]);
+  S.ws = ws;
   S.members = members;
   S.me = members.find(m => m.user_id === user?.id);
   if (!S.me) { await S.store.signOut(); return loginView('Sign-in failed.'); }

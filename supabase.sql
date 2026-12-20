@@ -26,6 +26,14 @@ create table public.items (
   updated_at timestamptz not null default now()
 );
 
+-- The name and logo shown inside, after sign-in. They live here rather than in the
+-- page's code, which is public. One row, filled in from the SQL editor.
+create table public.workspace (
+  id       boolean primary key default true check (id),
+  name     text not null default '' check (length(name) <= 40),
+  logo_svg text not null default '' check (length(logo_svg) <= 20000 and (logo_svg = '' or logo_svg ~ '^\s*<svg'))
+);
+
 -- A device is one browser: it keeps a random key in its own storage, and only the
 -- key's hash is kept here. Label and time zone are what the browser says about
 -- itself; the address is what Supabase saw.
@@ -146,19 +154,21 @@ alter table public.members  enable row level security;
 alter table public.items    enable row level security;
 alter table public.devices  enable row level security;
 alter table public.sign_ins enable row level security;
+alter table public.workspace enable row level security;
 
 -- Nothing for signed-out visitors. Members, devices and sign-ins are read-only from
 -- the page (devices change only through the two functions), and the key hash is never readable.
-revoke all on public.members, public.items, public.devices, public.sign_ins from anon, authenticated;
+revoke all on public.members, public.items, public.devices, public.sign_ins, public.workspace from anon, authenticated;
 revoke all on function public.is_member(), public.is_admin(), public.register_device(text, text, text), public.set_device_status(uuid, text) from public, anon;
 grant execute on function public.is_member(), public.is_admin(), public.register_device(text, text, text), public.set_device_status(uuid, text) to authenticated;
-grant select on public.members, public.sign_ins to authenticated;
+grant select on public.members, public.sign_ins, public.workspace to authenticated;
 grant select (id, user_id, label, place, status, last_ip, first_seen, last_seen, decided_by) on public.devices to authenticated;
 grant select, insert, update, delete on public.items to authenticated;
 
 create policy members_read  on public.members  for select to authenticated using (public.is_member());
 create policy devices_read  on public.devices  for select to authenticated using (public.is_member());
 create policy sign_ins_read on public.sign_ins for select to authenticated using (public.is_member());
+create policy workspace_read on public.workspace for select to authenticated using (public.is_member());
 create policy items_read    on public.items for select to authenticated using (public.is_member());
 create policy items_add     on public.items for insert to authenticated with check (public.is_member() and created_by = auth.uid());
 create policy items_edit    on public.items for update to authenticated using (public.is_member()) with check (public.is_member());

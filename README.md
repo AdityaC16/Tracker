@@ -7,8 +7,8 @@ showing every device that has signed in.
 Plain HTML, CSS and JavaScript. No build step, no Node, no packages, no third-party scripts.
 Data and sign-in live in a small Supabase project of its own.
 
-**The code holds no data.** Names, emails, who is admin, and everything you type live only in
-Supabase, behind sign-in. The repo can be public: it shows how the lock works, not the keys.
+**The code holds no data.** Names, emails, who is admin, the name and logo shown inside, and
+everything you type live only in Supabase, behind sign-in. The repo can be public: it shows how the lock works, not the keys.
 
 ## How you get in
 
@@ -38,7 +38,9 @@ The sample data is made up. Data stays in that browser and the preview never run
 **A. Supabase project**
 1. Create a new Supabase project (free tier is fine) with a strong database password saved in your
    password manager. Keep it separate from any customer projects.
-2. **SQL Editor:** paste all of `supabase.sql` and run it.
+2. **SQL Editor:** paste all of `supabase.sql` and run it. Then, if you have a branding file
+   (`*.local.sql`, kept off GitHub by `.gitignore`), run that too: it sets the name and logo
+   shown after sign-in. Without it, the inside just says "Tracker".
 
 **B. Lock down sign-in** (Authentication section of the dashboard)
 
@@ -115,4 +117,5 @@ Worth knowing:
 | `style.css` | Design tokens and components |
 | `supabase.sql` | Tables, two-step and device rules, access rules |
 | `members.sql` | Template that adds the two of you (step 9) |
+| `*.local.sql` | Your own files (branding); never committed |
 | `test/rls_test.sh` | Checks the access rules |

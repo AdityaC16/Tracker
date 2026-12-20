@@ -64,6 +64,12 @@ check "only one admin, ever"              "$(q -c "update members set is_admin =
 check "nobody edits members"              "$(as authenticated $A "$(s a1)" "update members set is_admin = false;")" "permission denied"
 check "nobody adds members"               "$(as authenticated $A "$(s a1)" "insert into members values ('$X', 'X', 'pine', false);")" "permission denied"
 
+q -c "insert into workspace (name, logo_svg) values ('Co', '<svg xmlns=\"http://www.w3.org/2000/svg\"/>');" >/dev/null
+check "members see the name and logo"     "$(as authenticated $B "$(s b2)" "select name from workspace;")" Co
+check "nobody edits them from the page"   "$(as authenticated $A "$(s a1)" "update workspace set name = 'x';")" "permission denied"
+check "only an SVG fits as the logo"      "$(q -c "update workspace set logo_svg = 'javascript:alert(1)';" 2>&1)" "violates check"
+check "stranger can't see them"           "$(as authenticated $X "$(s e1)" "select count(*) from workspace;")" 0
+check "signed out can't see them"         "$(as anon '' '' "select name from workspace;")" "permission denied"
 check "stranger: no access"               "$(reg $X "$(s e1)" "$(k 9)")" "no access"
 check "stranger reads nothing"            "$(as authenticated $X "$(s e1)" "select count(*) from items;")" 0
 check "stranger can't add"                "$(as authenticated $X "$(s e1)" "insert into items (kind, data) values ('note', '{}');")" "violates"
@@ -88,4 +94,7 @@ check "others unaffected"                 "$(as authenticated $B "$(s b2)" "sele
 
 check "bad kind refused"                  "$(as authenticated $A "$(s a1)" "insert into items (kind, data) values ('script', '{}');")" "violates check"
 check "member can delete"                 "$(as authenticated $A "$(s a1)" "delete from items returning kind;")" task
+if [ -f "$here/branding.local.sql" ]; then
+  check "local branding file fits"        "$(q -f "$here/branding.local.sql" 2>&1; q -t -A -c "select count(*) from workspace where name <> 'Co';")" 1
+fi
 exit $fails

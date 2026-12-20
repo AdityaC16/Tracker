@@ -107,6 +107,7 @@ function supabase(url, key) {
     },
     registerDevice: () => rest('rpc/register_device', 'POST', { p_key: deviceKey(), p_label: deviceLabel(), p_place: timeZone() }),
     members: () => rest('members?select=user_id,name,color,is_admin&order=name'),
+    workspace: async () => (await rest('workspace?select=name,logo_svg'))[0] ?? null,
     list: () => rest('items?select=*&order=created_at'),
     insert: async (kind, data) => one(await rest('items', 'POST', { kind, data })),
     update: async (itemId, data) => one(await rest(`items?${id(itemId)}`, 'PATCH', { data })),
@@ -169,6 +170,7 @@ function demo() {
       return { status: d.status, device: d.id };
     },
     async members() { guard(); return people; },
+    async workspace() { guard(); return read('mt.demo.workspace'); }, // the preview stays unbranded unless set by hand
     async list() { guard(); const items = all(); put(K, items); return items; },
     async insert(kind, data) {
       guard();
