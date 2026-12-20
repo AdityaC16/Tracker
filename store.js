@@ -25,6 +25,15 @@ function deviceLabel() {
 }
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || '';
 
+// Supabase sends the QR code as an SVG pasted raw into a data: link ("data:image/svg+xml;utf-8,<svg…>").
+// Raw characters such as # cut the link short and the image breaks, so re-encode the SVG properly.
+export function qrImage(raw) {
+  if (!raw) return null;
+  let svg = raw.trimStart().startsWith('<') ? raw : raw.slice(raw.indexOf(',') + 1);
+  try { if (!svg.trimStart().startsWith('<')) svg = decodeURIComponent(svg); } catch { /* already plain text */ }
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 export function makeStore() {
   if (cfg.url || cfg.key) {
     const url = String(cfg.url).replace(/\/+$/, '');
@@ -98,7 +107,7 @@ function supabase(url, key) {
     async enroll() {
       for (const old of (await this.mfa()).stale) await call(`/auth/v1/factors/${encodeURIComponent(old)}`, 'DELETE'); // an abandoned set-up
       const j = await call('/auth/v1/factors', 'POST', { factor_type: 'totp', friendly_name: 'Authenticator' });
-      return { id: j.id, qr: j.totp.qr_code, secret: j.totp.secret };
+      return { id: j.id, qr: qrImage(j.totp.qr_code), secret: j.totp.secret };
     },
     async verify(factor, code) {
       const f = encodeURIComponent(factor);
