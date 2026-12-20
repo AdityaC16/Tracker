@@ -1,7 +1,7 @@
 // One shape, two back ends: Supabase (the real one, shared by both of you) or this
 // browser's storage (local preview only). Plain fetch against Supabase's REST API,
 // so there is no third-party script on the page.
-import cfg from './config.js';
+import cfg from './config.js?v=4';
 
 export class AuthError extends Error {}
 

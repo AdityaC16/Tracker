@@ -1,4 +1,6 @@
-import { makeStore, AuthError } from './store.js';
+// ponytail: ?v= makes browsers fetch new code on a plain reload (GitHub caches files 10 minutes).
+// Bump it in index.html, here and in store.js with every release.
+import { makeStore, AuthError } from './store.js?v=4';
 
 // Everything the user types is put on the page as text (append/textContent), never as HTML.
 const $app = document.getElementById('app');
