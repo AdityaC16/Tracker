@@ -1,6 +1,6 @@
 // ponytail: ?v= makes browsers fetch new code on a plain reload (GitHub caches files 10 minutes).
 // Bump it in index.html, here and in store.js with every release.
-import { makeStore, AuthError } from './store.js?v=4';
+import { makeStore, AuthError } from './store.js?v=5';
 
 // Everything the user types is put on the page as text (append/textContent), never as HTML.
 const $app = document.getElementById('app');
@@ -542,7 +542,7 @@ function shell() {
     return [k, { a: h('a', { href: `#${k}` }, icon(k), h('span', null, l), badge), badge }];
   }));
   S.syncEl = h('span', null);
-  $app.replaceChildren(
+  $app.replaceChildren(...[ // filter: replaceChildren would print a skipped `false` as text
     h('header', { class: 'top' },
       h('a', { class: 'logo', href: '#week' }, h('img', { src: logo, alt: '' }), h('span', null, name)), S.ws?.name && chip('Tracker', 'deep', true),
       h('div', { class: 'top-right' },
@@ -552,7 +552,8 @@ function shell() {
     S.store.mode === 'demo' && h('div', { class: 'demo-bar mono' }, 'Local preview · data stays in this browser'),
     h('div', { class: 'app' },
       h('nav', { class: 'side', 'aria-label': 'Sections' }, TABS.map(([k]) => S.nav[k].a)),
-      h('main', { class: 'main', id: 'view' })));
+      h('main', { class: 'main', id: 'view' })),
+  ].filter(Boolean));
   render();
 }
 
