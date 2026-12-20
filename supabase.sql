@@ -5,8 +5,8 @@
 -- code (two-step, "aal2") and is on a device the admin has approved. Only the
 -- admin's very first device is approved on its own; every other device, the
 -- admin's later ones included, waits until the admin approves it on the Security
--- page. Only the admin approves or blocks. A blocked device is signed out at once
--- and can't sign back in. There is exactly one admin, and nobody can change
+-- page, signed out until then. Only the admin approves or blocks. A blocked device
+-- is signed out at once and can't sign back in. There is exactly one admin, and nobody can change
 -- members from the page, so nobody can remove or block the admin.
 
 create table public.members (
@@ -105,7 +105,10 @@ begin
   returning * into dev;
 
   insert into public.sign_ins (session_id, device_id, ip) values (sid, dev.id, addr) on conflict (session_id) do nothing;
-  if dev.status = 'blocked' then delete from auth.sessions where id = sid; end if;
+  -- A device that isn't approved keeps no session at all, so it can't use Supabase's own
+  -- account endpoints (change password, sign out everywhere, authenticator) while it waits.
+  -- Once approved, that person signs in again.
+  if dev.status <> 'approved' then delete from auth.sessions where id = sid; end if;
   return jsonb_build_object('status', dev.status, 'device', dev.id);
 end $$;
 

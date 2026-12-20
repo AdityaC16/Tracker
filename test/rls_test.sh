@@ -29,7 +29,7 @@ q <<SQL
 insert into auth.users values ('$A', 'admin@x'), ('$B', 'partner@x'), ('$X', 'stranger@x');
 insert into public.members values ('$A', 'A', 'pine', true), ('$B', 'B', 'mint', false);
 insert into auth.sessions values ('$(s a1)', '$A', '192.0.2.1'), ('$(s a2)', '$A', '203.0.113.9'), ('$(s a3)', '$A', '203.0.113.9'),
-  ('$(s b1)', '$B', '198.51.100.7'), ('$(s e1)', '$X', '203.0.113.66');
+  ('$(s a4)', '$A', '203.0.113.9'), ('$(s b1)', '$B', '198.51.100.7'), ('$(s b2)', '$B', '198.51.100.7'), ('$(s e1)', '$X', '203.0.113.66');
 SQL
 
 # as <role> <user> <session> <sql> [aal]: run as a signed-in user on one session (two-step passed
@@ -47,17 +47,19 @@ check "admin can add"                     "$(as authenticated $A "$(s a1)" "inse
 check "address is recorded"               "$(as authenticated $A "$(s a1)" "select last_ip from devices where user_id = '$A';")" 192.0.2.1
 
 check "partner's first device waits"      "$(reg $B "$(s b1)" "$(k 2)")" pending
+check "waiting device keeps no session"   "$(q -t -A -c "select count(*) from auth.sessions where id = '$(s b1)';")" 0
 check "waiting partner reads nothing"     "$(as authenticated $B "$(s b1)" "select count(*) from items;")" 0
 check "waiting partner can't add"         "$(as authenticated $B "$(s b1)" "insert into items (kind, data) values ('note', '{}');")" "row-level security"
 check "waiting partner sees no list"      "$(as authenticated $B "$(s b1)" "select count(*) from devices;")" 0
 check "can't approve itself"              "$(as authenticated $B "$(s b1)" "select set_device_status('$(dev "$(k 2)")', 'approved');")" "Only the admin"
 as authenticated $A "$(s a1)" "select set_device_status('$(dev "$(k 2)")', 'approved');" >/dev/null
-check "admin approves: partner reads"     "$(as authenticated $B "$(s b1)" "select count(*) from items;")" 1
-check "partner can edit"                  "$(as authenticated $B "$(s b1)" "update items set data = '{\"title\":\"u\"}' returning data->>'title';")" u
-check "edit keeps the author"             "$(as authenticated $B "$(s b1)" "select created_by from items;")" "$A"
-check "can't add as someone else"         "$(as authenticated $B "$(s b1)" "insert into items (kind, data, created_by) values ('note', '{}', '$A');")" "row-level security"
-check "partner can't block the admin"     "$(as authenticated $B "$(s b1)" "select set_device_status('$(dev "$(k 1)")', 'blocked');")" "Only the admin"
-check "partner can't approve anything"    "$(as authenticated $B "$(s b1)" "select set_device_status('$(dev "$(k 2)")', 'approved');")" "Only the admin"
+check "approved: next sign-in gets in"    "$(reg $B "$(s b2)" "$(k 2)")" approved
+check "and the partner reads"             "$(as authenticated $B "$(s b2)" "select count(*) from items;")" 1
+check "partner can edit"                  "$(as authenticated $B "$(s b2)" "update items set data = '{\"title\":\"u\"}' returning data->>'title';")" u
+check "edit keeps the author"             "$(as authenticated $B "$(s b2)" "select created_by from items;")" "$A"
+check "can't add as someone else"         "$(as authenticated $B "$(s b2)" "insert into items (kind, data, created_by) values ('note', '{}', '$A');")" "row-level security"
+check "partner can't block the admin"     "$(as authenticated $B "$(s b2)" "select set_device_status('$(dev "$(k 1)")', 'blocked');")" "Only the admin"
+check "partner can't approve anything"    "$(as authenticated $B "$(s b2)" "select set_device_status('$(dev "$(k 2)")', 'approved');")" "Only the admin"
 check "only one admin, ever"              "$(q -c "update members set is_admin = true where user_id = '$B';" 2>&1)" "duplicate key"
 check "nobody edits members"              "$(as authenticated $A "$(s a1)" "update members set is_admin = false;")" "permission denied"
 check "nobody adds members"               "$(as authenticated $A "$(s a1)" "insert into members values ('$X', 'X', 'pine', false);")" "permission denied"
@@ -69,18 +71,20 @@ check "stranger sees no members"          "$(as authenticated $X "$(s e1)" "sele
 check "signed out reads nothing"          "$(as anon '' '' "select count(*) from items;")" "permission denied"
 
 check "admin's new device waits too"      "$(reg $A "$(s a2)" "$(k 3)")" pending
+check "and keeps no session either"       "$(q -t -A -c "select count(*) from auth.sessions where id = '$(s a2)';")" 0
 check "key hash is never readable"        "$(as authenticated $A "$(s a1)" "select key_hash from devices;")" "permission denied"
 check "devices can't be edited"           "$(as authenticated $A "$(s a1)" "update devices set status = 'approved';")" "permission denied"
 check "bad device key refused"            "$(as authenticated $A "$(s a1)" "select register_device('nope', '', '');")" "bad device key"
 as authenticated $A "$(s a1)" "select set_device_status('$(dev "$(k 3)")', 'approved');" >/dev/null
-check "approved device can read"          "$(as authenticated $A "$(s a2)" "select count(*) from items;")" 1
-check "can't block own device"            "$(as authenticated $A "$(s a2)" "select set_device_status('$(dev "$(k 3)")', 'blocked');")" "device you're using"
+check "approved device signs in"          "$(reg $A "$(s a4)" "$(k 3)")" approved
+check "approved device can read"          "$(as authenticated $A "$(s a4)" "select count(*) from items;")" 1
+check "can't block own device"            "$(as authenticated $A "$(s a4)" "select set_device_status('$(dev "$(k 3)")', 'blocked');")" "device you're using"
 as authenticated $A "$(s a1)" "select set_device_status('$(dev "$(k 3)")', 'blocked');" >/dev/null
-check "blocking signs it out"             "$(q -t -A -c "select count(*) from auth.sessions where id = '$(s a2)';")" 0
-check "blocked device reads nothing"      "$(as authenticated $A "$(s a2)" "select count(*) from items;")" 0
+check "blocking signs it out"             "$(q -t -A -c "select count(*) from auth.sessions where id = '$(s a4)';")" 0
+check "blocked device reads nothing"      "$(as authenticated $A "$(s a4)" "select count(*) from items;")" 0
 check "blocked stays blocked"             "$(reg $A "$(s a3)" "$(k 3)")" blocked
 check "and its new sign-in is cut"        "$(q -t -A -c "select count(*) from auth.sessions where id = '$(s a3)';")" 0
-check "others unaffected"                 "$(as authenticated $B "$(s b1)" "select count(*) from items;")" 1
+check "others unaffected"                 "$(as authenticated $B "$(s b2)" "select count(*) from items;")" 1
 
 check "bad kind refused"                  "$(as authenticated $A "$(s a1)" "insert into items (kind, data) values ('script', '{}');")" "violates check"
 check "member can delete"                 "$(as authenticated $A "$(s a1)" "delete from items returning kind;")" task

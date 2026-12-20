@@ -162,7 +162,7 @@ function demo() {
         if (!devs.some(x => x.sample)) devs.push(...sampleDevices(log)); // a stranger to practise blocking on
       }
       Object.assign(d, { label: deviceLabel(), place: timeZone(), last_ip: '127.0.0.1', last_seen: now() });
-      if (d.status === 'blocked') localStorage.removeItem(U);
+      if (d.status !== 'approved') localStorage.removeItem(U); // like the real one: no session while waiting
       if (localStorage.getItem('mt.demo.fresh')) log.unshift({ device_id: d.id, ip: '127.0.0.1', at: now() }); // once per sign-in, like a session
       localStorage.removeItem('mt.demo.fresh');
       put(D, devs); put(L, log.slice(0, 25));

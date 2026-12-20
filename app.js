@@ -578,13 +578,9 @@ function loginView(msg = '') {
 }
 
 function waitingView() {
-  const check = async () => { try { await enter({}); } catch (e) { fail(e); } };
   gate(h('h1', null, 'Waiting for approval'),
-    h('p', null, 'This browser is new. It can open the page once the admin has approved it.'),
-    h('button', { type: 'button', class: 'gate-btn', onclick: check }, 'Check again'),
-    h('button', { type: 'button', class: 'gate-link', onclick: async () => { await S.store.signOut(); loginView(); } }, 'Sign out'));
-  clearInterval(waitingView.t);
-  waitingView.t = setInterval(() => { if (document.querySelector('.gate') && !document.hidden) check(); else clearInterval(waitingView.t); }, 15000);
+    h('p', null, 'This browser is new. Ask the admin to approve it, then sign in again.'),
+    h('button', { type: 'button', class: 'gate-btn', onclick: () => loginView() }, 'Back to sign in'));
 }
 
 // Two-step: the authenticator app's code, asked once per sign-in. Staying signed in keeps it.
@@ -629,10 +625,9 @@ async function enter() {
   const mfa = await S.store.mfa();
   if (mfa.aal !== 'aal2') return mfa.factor ? codeView(mfa.factor) : enrollView();
   const reg = await S.store.registerDevice();
-  if (reg?.status === 'pending') return waitingView();
+  if (reg?.status === 'pending') { await S.store.signOut(); return waitingView(); } // its session is already ended server-side
   if (reg?.status !== 'approved') { await S.store.signOut(); return loginView('Sign-in failed.'); } // blocked or not a member: say no more
   S.device = reg.device;
-  clearInterval(waitingView.t);
   const [members, , user] = await Promise.all([S.store.members(), load(), S.store.restore()]);
   S.members = members;
   S.me = members.find(m => m.user_id === user?.id);
